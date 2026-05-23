@@ -1,0 +1,395 @@
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>비밀번호 맞추기 - 음영 버튼 에디션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #fdf2f0; overflow: hidden; margin: 0; }
+        
+        /* 키패드 버튼 음영 및 입체감 효과 */
+        .keypad-btn {
+            transition: all 0.1s;
+            box-shadow: 0 4px 0px rgba(0, 0, 0, 0.1); /* 하단 그림자 */
+            border: 1px solid #e5e7eb;
+            position: relative;
+            top: 0;
+        }
+        .keypad-btn:active:not(:disabled) {
+            top: 2px; /* 누를 때 아래로 이동 */
+            box-shadow: 0 2px 0px rgba(0, 0, 0, 0.1);
+        }
+        .keypad-btn:disabled { 
+            opacity: 0.3; 
+            cursor: not-allowed; 
+            filter: grayscale(1);
+            box-shadow: none;
+            top: 2px;
+        }
+
+        /* 빨간색 버튼 전용 음영 */
+        .bg-red-btn {
+            background-color: #e54b4b;
+            color: white;
+            box-shadow: 0 4px 0px #b91c1c;
+            border: none;
+        }
+        .bg-red-btn:active {
+            box-shadow: 0 2px 0px #b91c1c;
+        }
+        
+        .slot {
+            width: 65px;
+            height: 75px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            border-radius: 12px;
+            background-color: white;
+            border: 2px solid #e5e7eb;
+            transition: all 0.3s;
+        }
+        .slot.filled { border-color: #4b5563; background-color: #4b5563; color: white; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; transition: all 0.3s; }
+        .dot-empty { background-color: #10b981; }
+        .dot-filled { background-color: #ef4444; }
+        
+        #fireworksCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+        .history-item {
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <canvas id="fireworksCanvas"></canvas>
+
+    <div class="bg-white rounded-[40px] shadow-2xl w-full max-w-md overflow-hidden flex flex-col items-center p-8 relative z-10">
+        
+        <div class="text-center mt-2 mb-4">
+            <div class="flex items-center justify-center gap-2 mb-2">
+                <div class="bg-[#0070c0] text-white p-1 rounded text-[10px] font-bold text-center leading-tight">1 2<br>3 4</div>
+                <h1 class="text-2xl font-bold text-gray-800">비밀번호 맞추기</h1>
+            </div>
+            <p class="text-gray-500 text-xs">중복 없는 4자리 숫자를 설정하고 맞춰보세요!</p>
+        </div>
+
+        <!-- Mode Select -->
+        <div class="flex gap-4 mb-6 w-full">
+            <button id="modeSetBtn" class="flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold transition-all bg-[#3b82f6] text-white shadow-md">
+                🔒 비밀번호 설정
+            </button>
+            <button id="modeGuessBtn" class="flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold transition-all border-2 border-[#3b82f6] text-[#3b82f6]">
+                🎯 맞추기 모드
+            </button>
+        </div>
+
+        <!-- Number Slots -->
+        <div class="flex gap-3 mb-8">
+            <div id="slot-0" class="slot text-gray-400">?</div>
+            <div id="slot-1" class="slot text-gray-400">?</div>
+            <div id="slot-2" class="slot text-gray-400">?</div>
+            <div id="slot-3" class="slot text-gray-400">?</div>
+        </div>
+
+        <!-- Keypad with Shaded Buttons -->
+        <div class="grid grid-cols-3 gap-3 mb-6 w-full px-4">
+            <button id="btn-1" onclick="inputNumber(1)" class="keypad-btn bg-gray-50 py-4 rounded-2xl text-xl font-bold">1</button>
+            <button id="btn-2" onclick="inputNumber(2)" class="keypad-btn bg-gray-50 py-4 rounded-2xl text-xl font-bold">2</button>
+            <button id="btn-3" onclick="inputNumber(3)" class="keypad-btn bg-gray-50 py-4 rounded-2xl text-xl font-bold">3</button>
+            <button id="btn-4" onclick="inputNumber(4)" class="keypad-btn bg-gray-50 py-4 rounded-2xl text-xl font-bold">4</button>
+            <button id="btn-5" onclick="inputNumber(5)" class="keypad-btn bg-gray-50 py-4 rounded-2xl text-xl font-bold">5</button>
+            <button id="btn-6" onclick="inputNumber(6)" class="keypad-btn bg-gray-50 py-4 rounded-2xl text-xl font-bold">6</button>
+            <button id="btn-7" onclick="inputNumber(7)" class="keypad-btn bg-gray-50 py-4 rounded-2xl text-xl font-bold">7</button>
+            <button id="btn-8" onclick="inputNumber(8)" class="keypad-btn bg-gray-50 py-4 rounded-2xl text-xl font-bold">8</button>
+            <button id="btn-9" onclick="inputNumber(9)" class="keypad-btn bg-gray-50 py-4 rounded-2xl text-xl font-bold">9</button>
+            <button onclick="clearAll()" class="keypad-btn bg-red-btn py-4 rounded-2xl text-lg font-bold">지우기</button>
+            <button id="btn-0" onclick="inputNumber(0)" class="keypad-btn bg-gray-50 py-4 rounded-2xl text-xl font-bold">0</button>
+            <button onclick="backspace()" class="keypad-btn bg-red-btn py-4 rounded-2xl text-lg font-bold">←</button>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex gap-4 mb-6">
+            <button onclick="checkResult()" class="flex items-center gap-1 bg-[#22c55e] hover:bg-green-600 px-8 py-3 rounded-xl font-bold text-white transition-colors shadow-lg">
+                ✅ 확인
+            </button>
+            <button onclick="resetGame()" class="flex items-center gap-1 bg-[#64748b] hover:bg-slate-700 px-8 py-3 rounded-xl font-bold text-white transition-colors shadow-lg">
+                🔄 새 게임
+            </button>
+        </div>
+
+        <!-- Result Info -->
+        <div id="resultContainer" class="w-full bg-[#f8fafc] rounded-2xl border border-gray-200 p-4 flex flex-col gap-3 min-h-[160px]">
+            <div id="attemptDisplay" class="hidden border-2 border-blue-400 rounded-lg py-2 text-center text-gray-700 font-bold">
+                시도 횟수: <span id="attemptCount">0</span>/10
+            </div>
+            <div id="dotsContainer" class="hidden flex justify-center gap-1.5 py-1"></div>
+            <div id="hintMessage" class="text-center text-sm font-bold text-blue-500">중복되지 않는 4자리 숫자를 입력하세요</div>
+            <div id="historyList" class="max-h-24 overflow-y-auto bg-white rounded-lg border border-gray-100 p-2 text-xs flex flex-col gap-1 hidden"></div>
+            <div id="statusMessage" class="bg-[#dcfce7] text-[#166534] p-3 rounded-lg text-sm font-semibold text-center">
+                비밀번호를 설정해주세요
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('fireworksCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let animationId;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height - canvas.height;
+                this.size = Math.random() * 8 + 4;
+                this.speedX = Math.random() * 4 - 2;
+                this.speedY = Math.random() * 4 + 4;
+                this.color = `hsl(${Math.random() * 360}, 80%, 60%)`;
+                this.rotation = Math.random() * 360;
+                this.rotationSpeed = Math.random() * 10 - 5;
+            }
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+                this.rotation += this.rotationSpeed;
+                if (this.y > canvas.height) {
+                    this.y = -20;
+                    this.x = Math.random() * canvas.width;
+                }
+            }
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation * Math.PI / 180);
+                ctx.fillStyle = this.color;
+                ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
+                ctx.restore();
+            }
+        }
+
+        function startFireworks() {
+            stopFireworks();
+            particles = [];
+            for (let i = 0; i < 150; i++) particles.push(new Particle());
+            animate();
+        }
+
+        function stopFireworks() {
+            cancelAnimationFrame(animationId);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            animationId = requestAnimationFrame(animate);
+        }
+
+        // Game State
+        let currentInput = "";
+        let secretPassword = "";
+        let mode = "SETTING"; 
+        let history = [];
+        const maxAttempts = 10;
+
+        const statusDisplay = document.getElementById('statusMessage');
+        const hintDisplay = document.getElementById('hintMessage');
+        const modeSetBtn = document.getElementById('modeSetBtn');
+        const modeGuessBtn = document.getElementById('modeGuessBtn');
+        const attemptDisplay = document.getElementById('attemptDisplay');
+        const dotsContainer = document.getElementById('dotsContainer');
+        const historyList = document.getElementById('historyList');
+        const attemptCountSpan = document.getElementById('attemptCount');
+
+        function updateDisplay() {
+            for (let i = 0; i < 4; i++) {
+                const slot = document.getElementById(`slot-${i}`);
+                if (i < currentInput.length) {
+                    slot.innerText = mode === "SETTING" ? "●" : currentInput[i];
+                    slot.classList.add('filled');
+                } else {
+                    slot.innerText = "?";
+                    slot.classList.remove('filled');
+                }
+            }
+
+            for (let i = 0; i <= 9; i++) {
+                const btn = document.getElementById(`btn-${i}`);
+                if (currentInput.includes(i.toString())) {
+                    btn.disabled = true;
+                } else {
+                    btn.disabled = false;
+                }
+            }
+        }
+
+        function inputNumber(num) {
+            if (currentInput.length < 4 && !currentInput.includes(num.toString())) {
+                currentInput += num;
+                updateDisplay();
+            }
+        }
+
+        function clearAll() {
+            currentInput = "";
+            updateDisplay();
+        }
+
+        function backspace() {
+            currentInput = currentInput.slice(0, -1);
+            updateDisplay();
+        }
+
+        function showMessage(msg, color, bgColor) {
+            statusDisplay.innerText = msg;
+            statusDisplay.style.color = color;
+            statusDisplay.style.backgroundColor = bgColor;
+        }
+
+        function updateAttemptsUI() {
+            attemptCountSpan.innerText = history.length;
+            dotsContainer.innerHTML = "";
+            for (let i = 1; i <= maxAttempts; i++) {
+                const dot = document.createElement('div');
+                dot.className = `dot ${i <= history.length ? 'dot-filled' : 'dot-empty'}`;
+                dotsContainer.appendChild(dot);
+            }
+
+            historyList.innerHTML = "";
+            [...history].reverse().forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = "history-item flex justify-between p-2 border-b border-gray-50 last:border-0";
+                
+                let maskedDisplay = "";
+                const guessArr = item.guess.split('');
+                const secretArr = secretPassword.split('');
+                for(let i=0; i<4; i++) {
+                    maskedDisplay += (guessArr[i] === secretArr[i] ? guessArr[i] : "_") + " ";
+                }
+
+                div.innerHTML = `
+                    <span class="font-mono font-bold text-gray-700 tracking-widest">${history.length - index}회: ${maskedDisplay}</span>
+                    <span class="text-blue-600 font-semibold text-xs">${item.correct} 정확</span>
+                `;
+                historyList.appendChild(div);
+            });
+        }
+
+        function switchMode(newMode) {
+            if (newMode === "GUESSING" && secretPassword === "") {
+                showMessage("먼저 비밀번호를 설정해야 합니다!", "#ef4444", "#fee2e2");
+                return;
+            }
+            
+            mode = newMode;
+            currentInput = "";
+            updateDisplay();
+
+            if (mode === "SETTING") {
+                modeSetBtn.className = "flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold transition-all bg-[#3b82f6] text-white shadow-md";
+                modeGuessBtn.className = "flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold transition-all border-2 border-[#3b82f6] text-[#3b82f6]";
+                showMessage("비밀번호를 설정해주세요", "#166534", "#dcfce7");
+                hintDisplay.innerText = "중복 없는 4자리 숫자를 입력하세요";
+                attemptDisplay.classList.add('hidden');
+                dotsContainer.classList.add('hidden');
+                historyList.classList.add('hidden');
+            } else {
+                modeGuessBtn.className = "flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold transition-all bg-[#3b82f6] text-white shadow-md";
+                modeSetBtn.className = "flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold transition-all border-2 border-[#3b82f6] text-[#3b82f6]";
+                showMessage("비밀번호가 설정되었습니다! 맞춰보세요! 🚀", "#166534", "#dcfce7");
+                hintDisplay.innerText = "비밀번호를 맞춰보세요";
+                attemptDisplay.classList.remove('hidden');
+                dotsContainer.classList.remove('hidden');
+                historyList.classList.remove('hidden');
+                updateAttemptsUI();
+            }
+        }
+
+        function calculateHint(guess, secret) {
+            let correct = 0;
+            let misplaced = 0;
+            const secretArr = secret.split('');
+            const guessArr = guess.split('');
+
+            for (let i = 0; i < 4; i++) {
+                if (guessArr[i] === secretArr[i]) {
+                    correct++;
+                } else if (secretArr.includes(guessArr[i])) {
+                    misplaced++;
+                }
+            }
+            return { correct, misplaced };
+        }
+
+        function checkResult() {
+            if (currentInput.length < 4) {
+                showMessage("4자리를 모두 입력해주세요!", "#ef4444", "#fee2e2");
+                return;
+            }
+
+            if (mode === "SETTING") {
+                secretPassword = currentInput;
+                showMessage("비밀번호 설정 완료!", "#1e40af", "#dbeafe");
+                setTimeout(() => switchMode("GUESSING"), 800);
+            } else {
+                if (history.length >= maxAttempts) return;
+
+                const { correct, misplaced } = calculateHint(currentInput, secretPassword);
+                history.push({ guess: currentInput, correct, misplaced });
+                
+                if (correct === 4) {
+                    showMessage("축하합니다! 정답입니다! 🎉", "#166534", "#dcfce7");
+                    hintDisplay.innerText = "완벽합니다! 🏆";
+                    startFireworks();
+                } else {
+                    hintDisplay.innerText = `${correct}개 정확`;
+                    if (history.length >= maxAttempts) {
+                        showMessage(`게임 오버! 정답은 [${secretPassword}] 였습니다.`, "#991b1b", "#fee2e2");
+                        hintDisplay.innerText = "기회를 모두 사용했습니다.";
+                    }
+                }
+                
+                updateAttemptsUI();
+                currentInput = "";
+                updateDisplay();
+            }
+        }
+
+        function resetGame() {
+            stopFireworks();
+            secretPassword = "";
+            history = [];
+            currentInput = "";
+            switchMode("SETTING");
+        }
+
+        modeSetBtn.addEventListener('click', () => switchMode("SETTING"));
+        modeGuessBtn.addEventListener('click', () => switchMode("GUESSING"));
+
+        window.onload = () => updateDisplay();
+    </script>
+</body>
+</html>
